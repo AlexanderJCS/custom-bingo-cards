@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bingo Card Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        .info {
+            background: #ebf8ff;
+            border-left: 4px solid #4299e1;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+
+        .info p {
+            margin-bottom: 8px;
+            color: #2c5282;
+        }
+
+        .info p:last-child {
+            margin-bottom: 0;
+        }
+
+        .input-container {
+            display: flex;
+            gap: 10px;
+            align-items: stretch;
+        }
+
+        .line-numbers {
+            background: #f7fafc;
+            padding: 15px 10px;
+            border: 2px solid #ddd;
+            border-right: none;
+            border-radius: 8px 0 0 8px;
+            font-size: 16px;
+            font-family: 'Courier New', monospace;
+            color: #666;
+            text-align: right;
+            line-height: 1.5;
+            user-select: none;
+            overflow-y: hidden;
+            min-height: 150px;
+            white-space: pre;
+        }
+
+        #items-input {
+            width: 100%;
+            min-height: 150px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 0 8px 8px 0;
+            font-size: 16px;
+            font-family: 'Courier New', monospace;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        #items-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #38a169;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(72, 187, 120, 0.4);
+        }
+
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #e53e3e;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245, 101, 101, 0.4);
+        }
+
+        .btn-info {
+            background: #4299e1;
+            color: white;
+        }
+
+        .btn-info:hover {
+            background: #3182ce;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(66, 153, 225, 0.4);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        #bingo-card {
+            display: none;
+            margin-top: 30px;
+        }
+
+        #bingo-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            max-width: 600px;
+            margin: 0 auto 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        .bingo-cell {
+            aspect-ratio: 1;
+            border: 3px solid #667eea;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: white;
+            word-wrap: break-word;
+            overflow: hidden;
+        }
+
+        .bingo-cell:hover {
+            background: #f7fafc;
+            transform: scale(1.05);
+        }
+
+        .bingo-cell.checked {
+            background: #667eea;
+            color: white;
+            position: relative;
+        }
+
+        .bingo-cell.checked::after {
+            content: '✓';
+            position: absolute;
+            font-size: 3em;
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        .bingo-cell.free {
+            background: #ffd700;
+            font-weight: 800;
+            font-size: 18px;
+        }
+
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 15px;
+            padding: 10px;
+            background: #f7fafc;
+            border-radius: 8px;
+        }
+
+        .checkbox-container input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        .checkbox-container label {
+            font-size: 16px;
+            cursor: pointer;
+            color: #333;
+        }
+
+        .bingo-cell.blank {
+            background: #f0f0f0;
+            border-style: dashed;
+            cursor: default;
+        }
+
+        .bingo-cell.blank:hover {
+            background: #f0f0f0;
+            transform: none;
+        }
+
+        .share-section {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 8px;
+        }
+
+        #share-url {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+
+        .cookie-banner {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #2d3748;
+            color: white;
+            padding: 20px;
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
+            display: none;
+            z-index: 1000;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(100%);
+            }
+            to {
+                transform: translateY(0);
+            }
+        }
+
+        .cookie-banner.show {
+            display: block;
+        }
+
+        .cookie-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .cookie-text {
+            flex: 1;
+        }
+
+        .cookie-text h4 {
+            margin-bottom: 8px;
+            font-size: 18px;
+        }
+
+        .cookie-text p {
+            font-size: 14px;
+            color: #cbd5e0;
+            line-height: 1.5;
+        }
+
+        .cookie-close {
+            background: #667eea;
+            color: white;
+            border: none;
+            height: 36px;
+            border-radius: 100px;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.3s;
+        }
+
+        .cookie-close:hover {
+            background: #5568d3;
+            transform: scale(1.1);
+        }
+
+        @media print {
+            body {
+                background: white;
+            }
+            .container {
+                box-shadow: none;
+            }
+            .section:first-child,
+            .button-group,
+            .share-section {
+                display: none;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .bingo-cell {
+                font-size: 11px;
+                padding: 5px;
+            }
+
+            #bingo-grid {
+                gap: 5px;
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎉 Bingo Card Generator 🎉</h1>
+
+        <div class="info">
+            <p><strong>How to use:</strong></p>
+            <p>1. Enter your bingo items (one per line) - need fewer than 24? No problem, blank spaces will fill in!</p>
+            <p>2. Toggle the "free space" option if you want a center free space (reduces items needed to 24)</p>
+            <p>3. Generate a bingo card with a random selection and arrangement</p>
+            <p>4. Share the URL - it contains all your items and card layout</p>
+            <p>5. Each person can generate their own unique card from the same items</p>
+            <p>6. Click cells to mark them - your progress is saved in the URL</p>
+        </div>
+
+        <div class="section">
+            <h2>Enter Your Bingo Items</h2>
+            <div class="input-container">
+                <div class="line-numbers" id="line-numbers"></div>
+                <textarea id="items-input" placeholder="Enter items here, one per line (minimum 24 items)..."></textarea>
+            </div>
+            <div class="checkbox-container">
+                <input type="checkbox" id="free-space-checkbox" checked>
+                <label for="free-space-checkbox">Include free space in the center</label>
+            </div>
+            <div class="checkbox-container">
+                <label for="custom-free-space" style="flex: 0 0 auto;">Free space text:</label>
+                <input type="text" id="custom-free-space" placeholder="FREE" style="flex: 1; padding: 8px; border: 2px solid #ddd; border-radius: 8px; font-size: 16px;">
+            </div>
+            <div class="button-group">
+                <button class="btn-primary" onclick="generateCard()">Generate or Shuffle</button>
+                <button class="btn-danger" onclick="clearAll()">Clear All</button>
+                <button class="btn-secondary" onclick="saveBoard()">Save Board for Next Time</button>
+                <button class="btn-info" onclick="loadSavedBoard()">Load Saved Board</button>
+            </div>
+        </div>
+
+        <div id="bingo-card">
+            <div class="section">
+                <h2>Your Bingo Card</h2>
+                <div id="bingo-grid"></div>
+                <div class="button-group">
+                    <button class="btn-primary" onclick="saveToPDF()">Save as PDF</button>
+                    <button class="btn-primary" onclick="saveToJPEG()">Save as JPEG</button>
+                    <button class="btn-secondary" onclick="copyURL()">Copy Shareable URL</button>
+                </div>
+            </div>
+
+            <div class="share-section">
+                <h3>Shareable URL</h3>
+                <input type="text" id="share-url" readonly onclick="this.select()">
+                <p style="margin-top: 10px; color: #666; font-size: 14px;">
+                    This URL contains your items, random seed, and checked cells. Share it with others!
+                </p>
+            </div>
+        </div>
+
+        <div class="cookie-banner" id="cookie-banner">
+            <div class="cookie-content">
+                <div class="cookie-text">
+                    <h4>🍪 Cookie Notice</h4>
+                    <p>This site uses cookies to remember your last bingo card. No data is sold to advertisers.</p>
+                </div>
+                <button class="cookie-close" id="cookie-close">Agree</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Base62 encoding (A-Z, a-z, 0-9)
+        const BASE62_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+        function encodeBase62(num) {
+            if (num === 0) return '0';
+            let result = '';
+            while (num > 0) {
+                result = BASE62_CHARS[num % 62] + result;
+                num = Math.floor(num / 62);
+            }
+            return result;
+        }
+
+        function decodeBase62(str) {
+            let result = 0;
+            for (let i = 0; i < str.length; i++) {
+                result = result * 62 + BASE62_CHARS.indexOf(str[i]);
+            }
+            return result;
+        }
+
+        // Simple seeded random number generator
+        class SeededRandom {
+            constructor(seed) {
+                this.seed = seed;
+            }
+
+            next() {
+                this.seed = (this.seed * 9301 + 49297) % 233280;
+                return this.seed / 233280;
+            }
+
+            shuffle(array) {
+                const arr = [...array];
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(this.next() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                return arr;
+            }
+        }
+
+        function encodeItems(items) {
+            // Use base64 encoding for the items
+            const json = JSON.stringify(items);
+            return btoa(encodeURIComponent(json));
+        }
+
+        function decodeItems(encoded) {
+            try {
+                const json = decodeURIComponent(atob(encoded));
+                return JSON.parse(json);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function encodeChecked(checkedArray) {
+            // Convert boolean array to bit string, then to base62
+            let bitString = checkedArray.map(b => b ? '1' : '0').join('');
+            let num = parseInt(bitString, 2);
+            return encodeBase62(num);
+        }
+
+        function decodeChecked(encoded, length) {
+            if (!encoded) return new Array(length).fill(false);
+            try {
+                let num = decodeBase62(encoded);
+                let bitString = num.toString(2).padStart(length, '0');
+                return bitString.split('').map(b => b === '1');
+            } catch (e) {
+                return new Array(length).fill(false);
+            }
+        }
+
+        function updateURL(items, seed, checked) {
+            const params = new URLSearchParams();
+            params.set('items', encodeItems(items));
+            params.set('seed', encodeBase62(seed));
+            if (checked && checked.some(c => c)) {
+                params.set('checked', encodeChecked(checked));
+            }
+            const newURL = window.location.pathname + '?' + params.toString();
+            window.history.replaceState({}, '', newURL);
+            document.getElementById('share-url').value = window.location.href;
+        }
+
+        function parseURL() {
+            const params = new URLSearchParams(window.location.search);
+            const itemsEncoded = params.get('items');
+            const seedEncoded = params.get('seed');
+            const checkedEncoded = params.get('checked');
+
+            if (itemsEncoded && seedEncoded) {
+                const items = decodeItems(itemsEncoded);
+                const seed = decodeBase62(seedEncoded);
+                const checked = checkedEncoded ? decodeChecked(checkedEncoded, 25) : new Array(25).fill(false);
+                return { items, seed, checked };
+            }
+            return null;
+        }
+
+        function saveToCookie(items, seed, checked) {
+            const data = {
+                items: items,
+                seed: seed,
+                checked: checked
+            };
+            document.cookie = `bingoCard=${encodeURIComponent(JSON.stringify(data))}; max-age=31536000; path=/`;
+        }
+
+        function loadFromCookieData() {
+            const cookies = document.cookie.split(';');
+            for (let cookie of cookies) {
+                const [name, value] = cookie.trim().split('=');
+                if (name === 'bingoCard') {
+                    try {
+                        return JSON.parse(decodeURIComponent(value));
+                    } catch (e) {
+                        return null;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function loadFromCookie() {
+            const data = loadFromCookieData();
+            if (data && data.items && data.seed !== undefined) {
+                document.getElementById('items-input').value = data.items.join('\n');
+                displayBingoCard(data.items, data.seed, data.checked || new Array(25).fill(false));
+                alert('Last card loaded from browser storage!');
+            } else {
+                alert('No saved card found in browser storage.');
+            }
+        }
+
+        function generateCard() {
+            const textarea = document.getElementById('items-input');
+            const items = textarea.value.split('\n').filter(item => item.trim() !== '');
+            const freeSpaceIncluded = document.getElementById('free-space-checkbox').checked;
+
+            const seed = Math.floor(Math.random() * 1000000);
+            const checked = new Array(25).fill(false);
+            displayBingoCard(items, seed, checked, freeSpaceIncluded);
+        }
+
+        function displayBingoCard(items, seed, checked, freeSpaceIncluded = true) {
+            const grid = document.getElementById('bingo-grid');
+            grid.innerHTML = '';
+
+            const rng = new SeededRandom(seed);
+            const shuffled = rng.shuffle(items);
+
+            // Determine how many items we need (24 if free space, 25 if not)
+            const neededItems = freeSpaceIncluded ? 24 : 25;
+            let selected = shuffled.slice(0, neededItems);
+
+            // Pad with empty strings if not enough items
+            while (selected.length < neededItems) {
+                selected.push('');
+            }
+
+            // Insert free space at center (position 12) if enabled
+            let cardItems;
+            if (freeSpaceIncluded) {
+                const customFreeSpace = document.getElementById('custom-free-space').value.trim() || 'FREE';
+                cardItems = [...selected.slice(0, 12), customFreeSpace, ...selected.slice(12)];
+            } else {
+                cardItems = selected;
+            }
+
+            cardItems.forEach((item, index) => {
+                const cell = document.createElement('div');
+                cell.className = 'bingo-cell';
+                cell.textContent = item;
+
+                if (freeSpaceIncluded && index === 12) {
+                    cell.classList.add('free');
+                } else if (item === '') {
+                    cell.classList.add('blank');
+                } else {
+                    if (checked[index]) {
+                        cell.classList.add('checked');
+                    }
+                    cell.onclick = () => toggleCell(index, items, seed, freeSpaceIncluded);
+                }
+
+                grid.appendChild(cell);
+            });
+
+            document.getElementById('bingo-card').style.display = 'block';
+            updateURL(items, seed, checked, freeSpaceIncluded);
+            saveToCookie(items, seed, checked, freeSpaceIncluded);
+        }
+
+        function updateLineNumbers() {
+            const textarea = document.getElementById('items-input');
+            const lines = textarea.value.split('\n');
+            const lineNumbersDiv = document.getElementById('line-numbers');
+
+            let numbersHTML = '';
+            for (let i = 1; i <= lines.length; i++) {
+                numbersHTML += i + '\n';
+            }
+            lineNumbersDiv.textContent = numbersHTML;
+        }
+
+        function toggleCell(index, items, seed, freeSpaceIncluded) {
+            const cells = document.querySelectorAll('.bingo-cell');
+            const cell = cells[index];
+
+            const currentChecked = parseURL()?.checked || new Array(25).fill(false);
+            currentChecked[index] = !currentChecked[index];
+
+            if (currentChecked[index]) {
+                cell.classList.add('checked');
+            } else {
+                cell.classList.remove('checked');
+            }
+
+            updateURL(items, seed, currentChecked, freeSpaceIncluded);
+            saveToCookie(items, seed, currentChecked, freeSpaceIncluded);
+        }
+
+        function clearAll() {
+            if (confirm('Are you sure you want to clear everything?')) {
+                document.getElementById('items-input').value = '';
+                document.getElementById('bingo-card').style.display = 'none';
+                window.history.replaceState({}, '', window.location.pathname);
+            }
+        }
+
+        function copyURL() {
+            const urlInput = document.getElementById('share-url');
+            urlInput.select();
+            document.execCommand('copy');
+            alert('URL copied to clipboard!');
+        }
+
+        async function saveToPDF() {
+            const { jsPDF } = window.jspdf;
+            const grid = document.getElementById('bingo-grid');
+
+            const canvas = await html2canvas(grid, {
+                scale: 2,
+                backgroundColor: '#ffffff'
+            });
+
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF({
+                orientation: 'portrait',
+                unit: 'mm',
+                format: 'a4'
+            });
+
+            const imgWidth = 180;
+            const imgHeight = (canvas.height * imgWidth) / canvas.width;
+            const x = (210 - imgWidth) / 2;
+            const y = 20;
+
+            pdf.addImage(imgData, 'PNG', x, y, imgWidth, imgHeight);
+            pdf.save('bingo-card.pdf');
+        }
+
+        async function saveToJPEG() {
+            const grid = document.getElementById('bingo-grid');
+
+            const canvas = await html2canvas(grid, {
+                scale: 2,
+                backgroundColor: '#ffffff'
+            });
+
+            canvas.toBlob((blob) => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'bingo-card.jpg';
+                a.click();
+                URL.revokeObjectURL(url);
+            }, 'image/jpeg', 0.95);
+        }
+
+        function saveBoard() {
+            // Check if cookie consent has been given
+            if (!localStorage.getItem('cookieConsent')) {
+                // Show cookie banner
+                document.getElementById('cookie-banner').classList.add('show');
+
+                // Store the save action to execute after consent
+                window.pendingSave = true;
+                return;
+            }
+
+            // Get current board state
+            const urlData = parseURL();
+            if (urlData && urlData.items) {
+                saveToCookie(urlData.items, urlData.seed, urlData.checked);
+                alert('Board saved for next time!');
+            } else {
+                alert('Please generate a card first before saving.');
+            }
+        }
+
+        function loadSavedBoard() {
+            const data = loadFromCookieData();
+            if (data && data.items && data.seed !== undefined) {
+                document.getElementById('items-input').value = data.items.join('\n');
+                updateLineNumbers();
+                displayBingoCard(data.items, data.seed, data.checked || new Array(25).fill(false));
+                alert('Saved board loaded!');
+            } else {
+                alert('No saved board found.');
+            }
+        }
+
+        // Load from URL on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            const textarea = document.getElementById('items-input');
+
+            // Add event listeners for line number updates
+            textarea.addEventListener('input', updateLineNumbers);
+            textarea.addEventListener('scroll', () => {
+                document.getElementById('line-numbers').scrollTop = textarea.scrollTop;
+            });
+
+            // Initialize line numbers
+            updateLineNumbers();
+
+            // Only load from URL, do NOT automatically load from cookies
+            const urlData = parseURL();
+            if (urlData && urlData.items && urlData.seed !== undefined) {
+                textarea.value = urlData.items.join('\n');
+                updateLineNumbers();
+                displayBingoCard(urlData.items, urlData.seed, urlData.checked);
+            }
+        });
+
+        // Cookie consent handling
+        document.getElementById('cookie-close').addEventListener('click', () => {
+            document.getElementById('cookie-banner').classList.remove('show');
+            localStorage.setItem('cookieConsent', 'accepted');
+
+            // If there was a pending save, execute it now
+            if (window.pendingSave) {
+                window.pendingSave = false;
+                const urlData = parseURL();
+                if (urlData && urlData.items) {
+                    saveToCookie(urlData.items, urlData.seed, urlData.checked);
+                    alert('Board saved for next time!');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
